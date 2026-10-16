@@ -36,8 +36,7 @@ sdbusplus::async::task<std::string> getDbusProperty(
     const char* interface, const char* property);
 
 sdbusplus::async::task<PropertiesChangedTuple> waitForDbusPropertiesChanged(
-    sdbusplus::async::context& ctx, const std::string& path,
-    const std::string& interface);
+    sdbusplus::async::match& match);
 
 /** Set a property on a D-Bus object. */
 template <typename T>
@@ -87,6 +86,9 @@ struct DbusPropertyAccess : IDbusPropertyAccess
         const char* service, const char* path, const char* interface,
         const char* property, uint64_t value) override;
     sdbusplus::async::context& ctx;
+
+  private:
+    std::map<std::string, sdbusplus::async::match> propertyMatches;
 };
 
 /** Return the number of unique leaf path components in @p paths.

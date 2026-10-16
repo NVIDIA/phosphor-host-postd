@@ -23,6 +23,7 @@
 #include <sdbusplus/test/sdbus_mock.hpp>
 
 #include <cerrno>
+#include <chrono>
 #include <system_error>
 
 #include <gmock/gmock.h>
@@ -186,6 +187,65 @@ TEST(DbusPropertyAccess, WaitForPropertiesChangedThrowsOnBusError)
     ctx.spawn(run());
     ctx.run();
     EXPECT_TRUE(caught);
+}
+
+TEST(DbusPropertyAccess, QueuedChangesSurviveBetweenWaits)
+{
+    constexpr auto path =
+        "/xyz/openbmc_project/test/dbus_property_access/queued_changes";
+    constexpr auto interface = "xyz.openbmc_project.State.Host";
+    const PropertiesChangedTuple running{
+        interface, {{"CurrentHostState", std::string{"Running"}}}, {}};
+    const PropertiesChangedTuple off{
+        interface, {{"CurrentHostState", std::string{"Off"}}}, {}};
+
+    sdbusplus::async::context ctx(sdbusplus::bus::new_user());
+    DbusPropertyAccess access(ctx);
+    auto sender = sdbusplus::bus::new_user();
+    auto emit = [&](const PropertiesChangedTuple& change) {
+        auto signal = sender.new_signal(path, "org.freedesktop.DBus.Properties",
+                                        "PropertiesChanged");
+        signal.append(std::get<0>(change), std::get<1>(change),
+                      std::get<2>(change));
+        signal.signal_send();
+        sender.flush();
+    };
+    auto sendRunning = [&]() -> sdbusplus::async::task<void> {
+        co_await sdbusplus::async::sleep_for(ctx,
+                                             std::chrono::milliseconds(20));
+        emit(running);
+    };
+    auto run = [&]() -> sdbusplus::async::task<void> {
+        auto first = co_await access.waitForPropertiesChanged(path, interface);
+        EXPECT_EQ(first, running);
+
+        sdbusplus::async::match delivered(
+            ctx,
+            sdbusplus::bus::match::rules::propertiesChanged(path, interface));
+        emit(off);
+        // Confirm Off reaches the bus before starting the next access wait.
+        auto observed =
+            co_await delivered
+                .next<std::tuple_element_t<0, PropertiesChangedTuple>,
+                      std::tuple_element_t<1, PropertiesChangedTuple>,
+                      std::tuple_element_t<2, PropertiesChangedTuple>>();
+        EXPECT_EQ(observed, off);
+
+        // A later Running also lets the old implementation finish and fail.
+        ctx.spawn(sendRunning());
+        auto second = co_await access.waitForPropertiesChanged(path, interface);
+        EXPECT_EQ(second, off);
+        if (second == off)
+        {
+            auto third =
+                co_await access.waitForPropertiesChanged(path, interface);
+            EXPECT_EQ(third, running);
+        }
+        ctx.request_stop();
+    };
+    ctx.spawn(run());
+    ctx.spawn(sendRunning());
+    ctx.run();
 }
 
 } // namespace

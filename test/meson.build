@@ -345,7 +345,7 @@ if 'address' in get_option('b_sanitize')
 else
     add_test_setup(
         'valgrind',
-        exe_wrapper: ['valgrind', '--error-exitcode=1'],
+        exe_wrapper: ['valgrind', '--fair-sched=yes', '--error-exitcode=1'],
         timeout_multiplier: 10,
     )
 endif

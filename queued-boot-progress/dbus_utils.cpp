@@ -34,12 +34,9 @@ sdbusplus::async::task<std::string> getDbusProperty(
 }
 
 sdbusplus::async::task<PropertiesChangedTuple> waitForDbusPropertiesChanged(
-    sdbusplus::async::context& ctx, const std::string& path,
-    const std::string& interface)
+    sdbusplus::async::match& match)
 {
-    auto m = sdbusplus::async::match(
-        ctx, rulesInterface::propertiesChanged(path, interface));
-    co_return co_await m
+    co_return co_await match
         .next<std::tuple_element_t<0, PropertiesChangedTuple>,
               std::tuple_element_t<1, PropertiesChangedTuple>,
               std::tuple_element_t<2, PropertiesChangedTuple>>();
@@ -79,7 +76,9 @@ sdbusplus::async::task<PropertiesChangedTuple>
     DbusPropertyAccess::waitForPropertiesChanged(const std::string& path,
                                                  const std::string& interface)
 {
-    co_return co_await waitForDbusPropertiesChanged(ctx, path, interface);
+    auto rule = rulesInterface::propertiesChanged(path, interface);
+    auto it = propertyMatches.try_emplace(rule, ctx, rule).first;
+    co_return co_await waitForDbusPropertiesChanged(it->second);
 }
 
 sdbusplus::async::task<void> DbusPropertyAccess::setProperty(

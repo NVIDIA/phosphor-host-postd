@@ -18,6 +18,8 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <string>
 
@@ -48,6 +50,7 @@ static void DisplayDbusValue(FILE* f, postcode_t postcodes)
  * updates for the POST code dbus object.
  */
 int main(int argc, const char* argv[])
+try
 {
     if (argc != 2 || !fs::exists(argv[1]))
     {
@@ -77,4 +80,9 @@ int main(int argc, const char* argv[])
 
     std::fclose(f);
     return 0;
+}
+catch (const std::exception& e)
+{
+    std::fprintf(stderr, "Unhandled exception: %s\n", e.what());
+    return EXIT_FAILURE;
 }

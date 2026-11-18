@@ -402,6 +402,7 @@ void PostCodePCCEventHandler(PostReporter* reporter, bool verbose,
  * whose value is the latest port 80h value.
  */
 int main(int argc, char* argv[])
+try
 {
     int postFd = -1;
     unsigned int rateLimit = 0;
@@ -581,4 +582,9 @@ int main(int argc, char* argv[])
     }
 
     return 0;
+}
+catch (const std::exception& e)
+{
+    fprintf(stderr, "%s\n", e.what());
+    return EXIT_FAILURE;
 }

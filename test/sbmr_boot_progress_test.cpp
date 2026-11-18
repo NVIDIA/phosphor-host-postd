@@ -21,6 +21,7 @@
 #include <sdbusplus/bus.hpp>
 #include <sdbusplus/test/sdbus_mock.hpp>
 
+#include <cerrno>
 #include <cstdio>
 #include <fstream>
 
@@ -251,7 +252,10 @@ class SbmrBootProgressWithErrorLogTest : public ::testing::Test
 
     void SetUp() override
     {
-        ::mkdir(sbmrDir, 0755);
+        if (::mkdir(sbmrDir, 0755) != 0 && errno != EEXIST)
+        {
+            GTEST_SKIP() << "Cannot create " << sbmrDir;
+        }
         FILE* f = fopen(sbmrJsonPath, "w");
         if (!f)
         {

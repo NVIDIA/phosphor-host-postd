@@ -268,13 +268,6 @@ void initializeI2CDevices(std::shared_ptr<BootProgressManager> mgr,
     for (const auto& [bus, address] : deviceList)
     {
         auto device = std::make_shared<I2CPollingDevice>(bus, address);
-        if (!device)
-        {
-            lg2::error(
-                "Failed to create I2C polling device for bus {BUS}, address {ADDRESS}",
-                "BUS", bus, "ADDRESS", address);
-            continue;
-        }
         mgr->onDeviceAdded(std::move(device), TransportInterface::I2C, bus,
                            address);
     }

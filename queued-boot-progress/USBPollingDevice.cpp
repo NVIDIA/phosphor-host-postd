@@ -263,14 +263,6 @@ void USBDeviceEnumerator::tryAddDevice(libusb_device* dev)
         return;
     }
     auto device = std::make_shared<USBPollingDevice>(handle, busNum, addr);
-    if (!device)
-    {
-        lg2::error(
-            "USBDeviceEnumerator: failed to create USB polling device for bus {BUS}, address {ADDRESS}",
-            "BUS", busNum, "ADDRESS", addr);
-        libusb_close(handle);
-        return;
-    }
     notifyDeviceAdded(std::move(device), TransportInterface::USB, busNum, addr);
 }
 

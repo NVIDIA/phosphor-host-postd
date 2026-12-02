@@ -64,12 +64,10 @@ struct ThrowingPropertyAccess : IDbusPropertyAccess
                                              const std::string&) override
     {
         throw std::runtime_error("test D-Bus write error");
-        co_return;
     }
     sdbusplus::async::task<void> setProperty(
         const char*, const char*, const char*, const char*, uint64_t) override
     {
         throw std::runtime_error("test D-Bus write error");
-        co_return;
     }
 };

@@ -22,6 +22,7 @@
 #include <sdbusplus/test/sdbus_mock.hpp>
 
 #include <cstdio>
+#include <fstream>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -93,10 +94,11 @@ TEST_F(SbmrBootProgressTestReporter, ParseEmptyObject)
 {
     SbmrBootProgress testReporter;
     const char* path = "/tmp/sbmrBootProgress_empty.json";
-    std::FILE* f = fopen(path, "w");
-    ASSERT_NE(f, nullptr);
-    std::fputs("{}", f);
-    std::fclose(f);
+    {
+        std::ofstream f(path);
+        ASSERT_TRUE(f.is_open());
+        f << "{}";
+    }
 
     Json targetData = testReporter.parseJSONConfig(path);
     EXPECT_FALSE(targetData.is_discarded());
@@ -108,10 +110,11 @@ TEST_F(SbmrBootProgressTestReporter, ParseSingleKeyObject)
 {
     SbmrBootProgress testReporter;
     const char* path = "/tmp/sbmrBootProgress_single.json";
-    std::FILE* f = fopen(path, "w");
-    ASSERT_NE(f, nullptr);
-    std::fputs(R"({"0x01000000000007c0":"0x01000000000007c0"})", f);
-    std::fclose(f);
+    {
+        std::ofstream f(path);
+        ASSERT_TRUE(f.is_open());
+        f << R"({"0x01000000000007c0":"0x01000000000007c0"})";
+    }
 
     Json targetData = testReporter.parseJSONConfig(path);
     EXPECT_FALSE(targetData.is_discarded());

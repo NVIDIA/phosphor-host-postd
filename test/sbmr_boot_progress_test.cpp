@@ -98,6 +98,9 @@ TEST_F(SbmrBootProgressTestReporter, ParseEmptyObject)
         std::ofstream f(path);
         ASSERT_TRUE(f.is_open());
         f << "{}";
+        ASSERT_TRUE(f.good());
+        f.close();
+        ASSERT_FALSE(f.fail());
     }
 
     Json targetData = testReporter.parseJSONConfig(path);
@@ -114,6 +117,9 @@ TEST_F(SbmrBootProgressTestReporter, ParseSingleKeyObject)
         std::ofstream f(path);
         ASSERT_TRUE(f.is_open());
         f << R"({"0x01000000000007c0":"0x01000000000007c0"})";
+        ASSERT_TRUE(f.good());
+        f.close();
+        ASSERT_FALSE(f.fail());
     }
 
     Json targetData = testReporter.parseJSONConfig(path);

@@ -34,16 +34,8 @@ I2CPollingDevice::I2CPollingDevice(const uint8_t& i2cBus,
                                    const uint8_t& address) :
     busPath(std::format("/dev/i2c-{}", i2cBus)), deviceAddress(address)
 {
+    const CloseDeviceOnExit closeOnExit(*this);
     discardStaleBlockReadIfAny();
-    if (i2cFileDescriptor < 0)
-    {
-        openDevice();
-    }
-}
-
-I2CPollingDevice::~I2CPollingDevice()
-{
-    closeDevice();
 }
 
 bool I2CPollingDevice::openDevice()
@@ -83,6 +75,7 @@ void I2CPollingDevice::closeDevice()
 
 bool I2CPollingDevice::readRegisterValue(uint32_t regAddr, uint32_t& regValue)
 {
+    const CloseDeviceOnExit closeOnExit(*this);
     static constexpr uint8_t readLength = 4;
     static constexpr uint8_t blockRead = 0xf3;
     static constexpr uint8_t setReadAddress = 0xf1;
@@ -222,6 +215,7 @@ void I2CPollingDevice::discardStaleBlockReadIfAny()
 
 bool I2CPollingDevice::doL1Reset()
 {
+    const CloseDeviceOnExit closeOnExit(*this);
     // L1 SW main reset via EXT_Messaging I2C frames.
     // Two-frame sequence sets PMC_IMPL_SW_MAIN_RST_0.rst_req = 1:
     //   F0 frame: set write address to 0x00004000 (sw_main_rst register)

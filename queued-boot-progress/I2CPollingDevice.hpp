@@ -40,7 +40,6 @@ class I2CPollingDevice : public PollingDevice
 {
   public:
     I2CPollingDevice(const uint8_t& i2cBus, const uint8_t& deviceAddress);
-    ~I2CPollingDevice() override;
 
     I2CPollingDevice(const I2CPollingDevice&) = delete;
     I2CPollingDevice& operator=(const I2CPollingDevice&) = delete;
@@ -51,6 +50,23 @@ class I2CPollingDevice : public PollingDevice
     bool doL1Reset() override;
 
   private:
+    class CloseDeviceOnExit
+    {
+      public:
+        explicit CloseDeviceOnExit(I2CPollingDevice& device) : device(device) {}
+
+        ~CloseDeviceOnExit()
+        {
+            device.closeDevice();
+        }
+
+        CloseDeviceOnExit(const CloseDeviceOnExit&) = delete;
+        CloseDeviceOnExit& operator=(const CloseDeviceOnExit&) = delete;
+
+      private:
+        I2CPollingDevice& device;
+    };
+
     std::string busPath;
     uint8_t deviceAddress;
     int i2cFileDescriptor = -1;

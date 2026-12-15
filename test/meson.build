@@ -229,6 +229,37 @@ test(
 )
 
 test(
+    'test_i2c_polling_device',
+    executable(
+        'test_i2c_polling_device',
+        'test_i2c_polling_device.cpp',
+        '../queued-boot-progress/I2CPollingDevice.cpp',
+        '../queued-boot-progress/BootProgressManager.cpp',
+        '../queued-boot-progress/CakBootProgressPublisher.cpp',
+        '../queued-boot-progress/BootProgressPublisher.cpp',
+        '../queued-boot-progress/BootProgressPoller.cpp',
+        include_directories: postd_headers,
+        implicit_include_directories: false,
+        cpp_args: libusb_cpp_args,
+        link_args: [
+            '-Wl,--wrap=open',
+            '-Wl,--wrap=open64',
+            '-Wl,--wrap=ioctl',
+            '-Wl,--wrap=close',
+        ],
+        dependencies: [
+            gtest,
+            gtest_main,
+            gmock,
+            phosphor_dbus_interfaces,
+            sdbusplus,
+            phosphor_logging,
+            libusb,
+        ],
+    ),
+)
+
+test(
     'test_boot_progress_manager',
     executable(
         'test_boot_progress_manager',

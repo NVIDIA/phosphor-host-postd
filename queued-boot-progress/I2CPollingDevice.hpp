@@ -46,6 +46,8 @@ class I2CPollingDevice : public PollingDevice
     I2CPollingDevice(I2CPollingDevice&&) = delete;
     I2CPollingDevice& operator=(I2CPollingDevice&&) = delete;
 
+    // Keep PollingDevice::isOpen() for I2C. The poller checks it before
+    // calling readRegisterValue(), which opens the descriptor on demand.
     bool readRegisterValue(uint32_t regAddr, uint32_t& regValue) override;
     bool doL1Reset() override;
 

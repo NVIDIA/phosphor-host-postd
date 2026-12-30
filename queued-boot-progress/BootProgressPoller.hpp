@@ -60,6 +60,7 @@ class BootProgressPoller :
     std::array<uint32_t, numberOfQueues> readIdx{};
     std::array<uint32_t, numberOfQueues> prevStart{};
 
+    static constexpr uint32_t maxBootProgressSlotsPerSocket = 400;
     static constexpr uint32_t scratchRamGroup0 = 0x8000;
     static constexpr uint32_t queue0IndexRegister = 0x2000;
     static constexpr uint32_t queue1IndexRegister = 0x2004;
@@ -76,6 +77,7 @@ class BootProgressPoller :
                      const std::shared_ptr<PollingDevice>& dev);
     sdbusplus::async::task<std::optional<uint32_t>> getQbaseIdx(
         int qnum, const std::shared_ptr<PollingDevice>& dev);
+    static bool isInQueue(uint32_t idx, uint32_t qbaseIdx, uint32_t queueSize);
     void parseQueueIndices(uint32_t regVal, uint32_t& start, uint32_t& end,
                            uint32_t& size);
     std::chrono::milliseconds calculateSleepDuration() const;

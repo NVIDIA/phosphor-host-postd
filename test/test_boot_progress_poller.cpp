@@ -27,6 +27,7 @@
 #include <chrono>
 #include <memory>
 #include <system_error>
+#include <tuple>
 #include <vector>
 
 #include <gmock/gmock.h>
@@ -629,10 +630,10 @@ TEST_F(BootProgressPollerTest, ProcessQueueQueue1UsesGetQbaseIdx)
             if (regAddr == 0x2000u)
                 regValue = (2u << 20) | (0u << 10) | 0u;
             else if (regAddr == 0x2004u)
-                regValue = (2u << 20) | (0u << 10) | 1u;
-            else if (regAddr == 0x8000u)
+                regValue = (2u << 20) | (2u << 10) | 3u;
+            else if (regAddr == 0x8010u)
                 regValue = 1000u;
-            else if (regAddr == 0x8004u)
+            else if (regAddr == 0x8014u)
                 regValue = 0x42010110u;
             else
                 regValue = 0;
@@ -651,6 +652,87 @@ TEST_F(BootProgressPollerTest, ProcessQueueQueue1UsesGetQbaseIdx)
         ctx, mockDevice, std::chrono::milliseconds(0), 0, cb);
     ctx.run();
     EXPECT_FALSE(received.empty());
+}
+
+// Index words that put a queue past slot 399 or a cursor outside its queue
+// are rejected before any slot is read; slot 399 itself is read.
+TEST_F(BootProgressPollerTest, ProcessQueueReadsOnlySlotsInsideQueues)
+{
+    // {queue 0 index word, queue 1 index word, slots expected to be read}
+    const std::vector<std::tuple<uint32_t, uint32_t, size_t>> cases = {
+        {(324u << 20) | (0u << 10) | 0u, (76u << 20) | (399u << 10) | 324u, 2},
+        {(796u << 20) | (0u << 10) | 1u, (76u << 20) | (324u << 10) | 325u, 0},
+        {(324u << 20) | (0u << 10) | 0u, (77u << 20) | (324u << 10) | 400u, 0},
+        {(324u << 20) | (0u << 10) | 0u, (76u << 20) | (0u << 10) | 325u, 0},
+        {(10u << 20) | (0u << 10) | 10u, (76u << 20) | (324u << 10) | 325u, 0},
+    };
+    constexpr size_t readsBeforeStop = 6;
+    for (const auto& [q0, q1, expected] : cases)
+    {
+        auto mockDevice = std::make_shared<MockPollingDevice>();
+        sdbusplus::async::context ctx(sdbusplus::get_mocked_new(&bus_mock));
+        size_t reads = 0;
+        size_t slotReads = 0;
+        EXPECT_CALL(*mockDevice, readRegisterValue(_, _))
+            .WillRepeatedly([&, q0, q1](uint32_t regAddr, uint32_t& regValue) {
+                if (regAddr == 0x2000u)
+                    regValue = q0;
+                else if (regAddr == 0x2004u)
+                    regValue = q1;
+                else
+                {
+                    EXPECT_GE(regAddr, 0x8000u + (8u * 324u));
+                    EXPECT_LE(regAddr, 0x8000u + (8u * 399u) + 4u);
+                    ++slotReads;
+                    regValue = 0x9D3E263Bu;
+                }
+                if (++reads >= readsBeforeStop)
+                    ctx.request_stop();
+                return true;
+            });
+        onBootProgressDataCallback cb =
+            [](int, std::vector<std::pair<uint32_t, uint32_t>>) {};
+
+        auto poller = std::make_shared<BootProgressPoller>(
+            ctx, mockDevice, std::chrono::milliseconds(0), 0, cb);
+        ctx.run();
+        EXPECT_EQ(slotReads, expected) << std::hex << q0 << " " << q1;
+    }
+}
+
+// A saved read index outside a moved queue restarts at the queue start.
+TEST_F(BootProgressPollerTest, ProcessQueueRestartsIndexOutsideQueue)
+{
+    auto mockDevice = std::make_shared<MockPollingDevice>();
+    sdbusplus::async::context ctx(sdbusplus::get_mocked_new(&bus_mock));
+    bool moved = false;
+    size_t reads = 0;
+    constexpr size_t readsBeforeStop = 20;
+    EXPECT_CALL(*mockDevice, readRegisterValue(_, _))
+        .WillRepeatedly([&](uint32_t regAddr, uint32_t& regValue) {
+            if (regAddr == 0x2000u)
+                regValue = moved ? (300u << 20) : (324u << 20);
+            else if (regAddr == 0x2004u)
+                regValue = moved ? (25u << 20) | (324u << 10) | 300u
+                                 : (76u << 20) | (324u << 10) | 325u;
+            else
+            {
+                EXPECT_NE(regAddr, 0x8000u + (8u * 325u));
+                if (regAddr == 0x8000u + (8u * 324u) + 4u)
+                    moved = true;
+                regValue = 0x12345678u;
+            }
+            if (++reads >= readsBeforeStop)
+                ctx.request_stop();
+            return true;
+        });
+    onBootProgressDataCallback cb =
+        [](int, std::vector<std::pair<uint32_t, uint32_t>>) {};
+
+    auto poller = std::make_shared<BootProgressPoller>(
+        ctx, mockDevice, std::chrono::milliseconds(0), 0, cb);
+    ctx.run();
+    EXPECT_TRUE(moved);
 }
 
 // Branch: updatePollStatus when pollStatus == newPollStatus (no log emitted)

@@ -109,9 +109,9 @@ bool I2CPollingDevice::readRegisterValue(uint32_t regAddr, uint32_t& regValue)
                    regAddrStr);
         return false;
     }
-    if (readBuf.size() < 5)
+    if (readBuf.size() < 5 || readBuf[0] != readLength)
     {
-        lg2::debug("Too few bytes returned: {BYTES}", "BYTES",
+        lg2::debug("Unexpected block read length: {BYTES}", "BYTES",
                    static_cast<int>(readBuf[0]));
         return false;
     }

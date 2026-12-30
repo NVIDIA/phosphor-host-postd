@@ -61,6 +61,12 @@ void BootProgressPoller::parseQueueIndices(uint32_t regVal, uint32_t& start,
     size = ((regVal >> 20) & 0x7FF);
 }
 
+bool BootProgressPoller::isInQueue(uint32_t idx, uint32_t qbaseIdx,
+                                   uint32_t queueSize)
+{
+    return idx >= qbaseIdx && idx - qbaseIdx < queueSize;
+}
+
 sdbusplus::async::task<std::optional<uint32_t>> BootProgressPoller::getQbaseIdx(
     int qnum, const std::shared_ptr<PollingDevice>& dev)
 {
@@ -115,10 +121,22 @@ sdbusplus::async::task<
     }
 
     const uint32_t qbaseIdx = qbase.value();
+    // Past the queues is the crash log.
+    if (qbaseIdx + queueSize > maxBootProgressSlotsPerSocket ||
+        !isInQueue(currStart, qbaseIdx, queueSize) ||
+        !isInQueue(currEnd, qbaseIdx, queueSize))
+    {
+        lg2::debug(
+            "Queue {QUEUE_NUMBER} on socket {SOCKET_ID} layout is invalid",
+            "QUEUE_NUMBER", queueNumber, "SOCKET_ID", socketId, "BASE",
+            qbaseIdx, "SIZE", queueSize, "START", currStart, "END", currEnd);
+        co_return bootProgressEntries;
+    }
+
     uint32_t& idx = readIdx[queueNumber];
     uint32_t& lastStart = prevStart[queueNumber];
 
-    if (idx == 0 && lastStart == 0)
+    if ((idx == 0 && lastStart == 0) || !isInQueue(idx, qbaseIdx, queueSize))
     {
         idx = currStart;
         lastStart = currStart;
